@@ -1,25 +1,30 @@
-import express from 'express';
 import env from './config/env';
-import routes from './routes';
-import { notFoundHandler } from './middlewares/notFound.middleware';
-import { globalErrorHandler } from './middlewares/errorHandler.middleware';
+import { getDatabase, closeDatabase } from './database/database';
+import { createApp } from './createApp';
 
-const app = express();
+function bootstrap(): void {
+  const db = getDatabase();
+  const app = createApp(db);
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+  const server = app.listen(env.PORT, () => {
+    console.warn(`[server] running on http://localhost:${env.PORT}`);
+    console.warn(`[server] API prefix: ${env.API_PREFIX}`);
+    console.warn(`[database] SQLite connected → ${env.DB_PATH}`);
+  });
 
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
+  const shutdown = (): void => {
+    server.close();
+    closeDatabase();
+    process.exit(0);
+  };
 
-app.use(env.API_PREFIX, routes);
-app.use(notFoundHandler);
-app.use(globalErrorHandler);
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}
 
-const server = app.listen(env.PORT, () => {
-  console.warn(`[server] running on http://localhost:${env.PORT}`);
-  console.warn(`[server] API prefix: ${env.API_PREFIX}`);
-});
-
-export { app, server };
+try {
+  bootstrap();
+} catch (err) {
+  console.error('[fatal] failed to start server', err);
+  process.exit(1);
+}
