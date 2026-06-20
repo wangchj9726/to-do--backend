@@ -1,7 +1,9 @@
 import { Router } from 'express';
-import todoRoutes from './todo.routes';
+import BetterSqlite3 from 'better-sqlite3';
+import { createTodoRouter } from './todo.routes';
 
-const router = Router();
-router.use('/todos', todoRoutes);
-
-export default router;
+export function createRouter(db: BetterSqlite3.Database): Router {
+  const router = Router();
+  router.use('/todos', createTodoRouter(db));
+  return router;
+}
